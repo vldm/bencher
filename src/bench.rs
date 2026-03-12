@@ -46,7 +46,7 @@ impl Bench {
             group: None,
             iterations: 1000,
             min_run_seconds: 3,
-            warmup_seconds: 1,
+            warmup_seconds: 2,
             auto_save: true,
         }
     }
@@ -77,7 +77,7 @@ impl Bench {
         self
     }
 
-    /// Warmup before measurement for min `n` seconds (default: 1).
+    /// Warmup before measurement for min `n` seconds (default: 2).
     /// This is lower bound, and if iteration is still running after the warmup time,
     /// it will be allowed to finish before starting the timed iterations.
     pub fn warmup(&mut self, n: usize) -> &mut Self {
@@ -269,7 +269,6 @@ impl Drop for BenchGroup<'_> {
 }
 
 // ── helpers ──────────────────────────────────────────────────────────────────
-
 fn run_iter<F, R>(f: &mut F)
 where
     F: FnMut() -> R,
@@ -278,4 +277,6 @@ where
     let _guard = root.set_local_parent();
     f();
     // _guard dropped first (restores thread-local), then root (completes trace)
+    drop(_guard);
+    drop(root);
 }

@@ -61,10 +61,10 @@ impl BenchReport {
         }
 
         for parent in parent_names.values_mut() {
-            if let Some(ref p) = *parent {
-                if !per_span.contains_key(p.as_str()) {
-                    *parent = None;
-                }
+            if let Some(ref p) = *parent
+                && !per_span.contains_key(p.as_str())
+            {
+                *parent = None;
             }
         }
 
@@ -107,15 +107,14 @@ impl BenchReport {
 
     /// Serialize the report to a JSON file for later comparison.
     pub fn save(&self, path: impl AsRef<Path>) -> std::io::Result<()> {
-        let json = serde_json::to_string_pretty(self)
-            .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
+        let json = serde_json::to_string_pretty(self).map_err(std::io::Error::other)?;
         std::fs::write(path, json)
     }
 
     /// Load a previously saved report from a JSON file.
     pub fn load(path: impl AsRef<Path>) -> std::io::Result<Self> {
         let text = std::fs::read_to_string(path)?;
-        serde_json::from_str(&text).map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))
+        serde_json::from_str(&text).map_err(std::io::Error::other)
     }
 
     /// Build a [`Comparison`] against a baseline report.
@@ -221,8 +220,7 @@ pub(crate) fn print_group(entries: &[(&BenchReport, Option<&BenchReport>)], grou
             .collect();
         let max_name = all_order
             .iter()
-            .enumerate()
-            .map(|(_, (name, _))| name.len())
+            .map(|(name, _)| name.len())
             .max()
             .unwrap_or(4);
         // For cross-entry prefix computation we compute max depth separately.
@@ -510,9 +508,7 @@ fn display_name(raw_name: &str, bench_name: &str) -> String {
     }
 }
 
-fn build_children<'a>(
-    spans: &'a HashMap<String, SpanStats>,
-) -> HashMap<Option<&'a str>, Vec<&'a str>> {
+fn build_children(spans: &HashMap<String, SpanStats>) -> HashMap<Option<&'_ str>, Vec<&'_ str>> {
     let bench_name: &str = spans
         .values()
         .find(|s| s.parent.is_none())
