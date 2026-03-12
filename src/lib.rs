@@ -126,7 +126,7 @@ mod collector;
 mod report;
 mod stats;
 
-pub use bench::Bench;
+pub use bench::{Bench, BenchGroup};
 pub use report::{BenchReport, Comparison};
 pub use stats::SpanStats;
 

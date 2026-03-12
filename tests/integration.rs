@@ -28,10 +28,13 @@ fn report_contains_expected_spans() {
     assert!(report.spans.contains_key("phase1"), "missing phase1 span");
     assert!(report.spans.contains_key("phase2"), "missing phase2 span");
 
-    // All spans should have been observed in every iteration
-    assert_eq!(report.spans["compute"].count, 20);
-    assert_eq!(report.spans["phase1"].count, 20);
-    assert_eq!(report.spans["phase2"].count, 20);
+    // All spans should have been observed in every iteration.
+    // The loop also respects min_run_seconds, so count may exceed the
+    // requested iteration count — just verify the spans are consistent.
+    let total_count = report.spans["compute"].count;
+    assert!(total_count >= 20, "expected at least 20 iterations, got {total_count}");
+    assert_eq!(report.spans["phase1"].count, total_count);
+    assert_eq!(report.spans["phase2"].count, total_count);
 
     // Sanity: total >= phase1 + phase2 (overhead exists but shouldn't be negative)
     let total_mean = report.spans["compute"].mean_ns;

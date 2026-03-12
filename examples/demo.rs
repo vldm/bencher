@@ -53,7 +53,7 @@ fn bench_pipeline() {
 fn bench_parse(bench: &mut Bench) {
     let data: Vec<u8> = (0..1024u16).flat_map(|x| x.to_le_bytes()).collect();
     // specify a group for benchmarks.
-    let bench = bench.group("parsing");
+    let mut bench = bench.group("parsing");
 
     bench.name("parse").run(|| parse(&data));
     bench.name("parse_by_bytes").run(|| parse_by_bytes(&data));
