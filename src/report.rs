@@ -338,7 +338,7 @@ fn print_stats_header(name_w: usize, col_w: usize, pct_w: usize, sep: &str) {
         " {:<nw$}  {:>cw$}  {:>cw$}  {:>cw$}  {:>cw$}  {:>pw$}",
         "span",
         "min",
-        "mean",
+        "median",
         "p95",
         "max",
         "% parent",
@@ -365,7 +365,7 @@ fn print_stats_rows(
             " {:<nw$}  {:>cw$}  {:>cw$}  {:>cw$}  {:>cw$}  {:>pw$}",
             indented,
             fmt_ns(s.min_ns as f64),
-            fmt_ns(s.mean_ns),
+            fmt_ns(s.median_ns),
             fmt_ns(s.p95_ns),
             fmt_ns(s.max_ns as f64),
             pct_str,
@@ -383,7 +383,7 @@ fn print_cmp_header(name_w: usize, col_w: usize, diff_w: usize, sep: &str) {
         "span",
         "baseline",
         "current",
-        "change (mean)",
+        "change (median)",
         nw = name_w,
         cw = col_w,
         dw = diff_w,
@@ -408,15 +408,15 @@ fn print_cmp_rows(
         let prefix = tree_prefix(order, idx);
         let indented = format!("{prefix}{name}");
         let base_str = bs
-            .map(|s| fmt_ns(s.mean_ns))
+            .map(|s| fmt_ns(s.median_ns))
             .unwrap_or_else(|| "n/a".into());
         let curr_str = cs
-            .map(|s| fmt_ns(s.mean_ns))
+            .map(|s| fmt_ns(s.median_ns))
             .unwrap_or_else(|| "n/a".into());
 
         let (diff_plain, color) = match (bs, cs) {
             (Some(bs), Some(cs)) => {
-                let pct = (cs.mean_ns - bs.mean_ns) / bs.mean_ns * 100.0;
+                let pct = (cs.median_ns - bs.median_ns) / bs.median_ns * 100.0;
                 if pct <= -1.0 {
                     (format!("{:+.1}% ↓  faster", pct), GREEN)
                 } else if pct >= 1.0 {
