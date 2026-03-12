@@ -5,14 +5,14 @@ use fastrace::{Span, collector::SpanContext};
 use crate::report::print_group;
 use crate::{collector, report::BenchReport};
 
-/// The fixed name used for the synthetic root span bencher creates per iteration.
+/// The fixed name used for the synthetic root span ssb creates per iteration.
 /// Renamed to the benchmark name in the final report.
-pub(crate) const BENCH_ROOT: &str = "__bencher_root__";
+pub(crate) const BENCH_ROOT: &str = "__ssb_root__";
 
 /// Builder for a single benchmark.
 ///
 /// By default, [`Bench::run`] automatically:
-/// 1. Loads `target/bencher/<name>/baseline.json` if it exists.
+/// 1. Loads `target/ssb/<name>/baseline.json` if it exists.
 /// 2. Prints a comparison against that baseline (or just the stats on first run).
 /// 3. Saves the new result as the next baseline.
 ///
@@ -21,7 +21,7 @@ pub(crate) const BENCH_ROOT: &str = "__bencher_root__";
 ///
 /// # Thread safety
 ///
-/// Bencher registers a global [`fastrace`] reporter on first use. Running
+/// SSB registers a global [`fastrace`] reporter on first use. Running
 /// multiple `Bench::run` calls concurrently from different threads will mix
 /// their span data. Run benchmarks sequentially (or use
 /// `cargo test -- --test-threads=1`).
@@ -37,7 +37,7 @@ pub struct Bench {
 impl Bench {
     /// Create a new benchmark.
     ///
-    /// Results are stored under `target/bencher/<name>/baseline.json` relative
+    /// Results are stored under `target/ssb/<name>/baseline.json` relative
     /// to the current working directory (set by cargo to the package/workspace
     /// root).
     pub fn new(name: impl Into<String>) -> Self {
@@ -88,7 +88,7 @@ impl Bench {
     /// Disable the automatic load / compare / print / save behaviour.
     ///
     /// With this set, `run()` only returns the [`BenchReport`] and performs no
-    /// I/O or printing. Useful when calling bencher from tests or when you
+    /// I/O or printing. Useful when calling ssb from tests or when you
     /// want to handle persistence yourself.
     pub fn no_auto_save(&mut self) -> &mut Self {
         self.auto_save = false;
@@ -112,7 +112,7 @@ impl Bench {
         F: FnMut() -> R,
     {
         let name = self.name.take().expect(
-            "bencher: called run() twice on the same Bench, \
+            "ssb: called run() twice on the same Bench, \
              call `name()` to create a new benchmark with the same params.",
         );
         let report = self.run_inner(&name, f);
@@ -135,11 +135,11 @@ impl Bench {
 
     /// Path where the baseline JSON is stored/loaded.
     ///
-    /// Resolves to `<CARGO_TARGET_DIR>/bencher/[<group>/]<name>/baseline.json`.
+    /// Resolves to `<CARGO_TARGET_DIR>/ssb/[<group>/]<name>/baseline.json`.
     /// Cargo sets `CARGO_TARGET_DIR` to the target directory when running benchmarks.
     pub fn baseline_path(&self, name: &str) -> PathBuf {
         let base = cargo_target_directory().unwrap();
-        let mut path = base.join("bencher");
+        let mut path = base.join("ssb");
         if let Some(ref group) = self.group {
             path = path.join(group);
         }
@@ -153,7 +153,7 @@ impl Bench {
     where
         F: FnMut() -> R,
     {
-        assert!(self.iterations > 0, "bencher: iterations must be > 0");
+        assert!(self.iterations > 0, "ssb: iterations must be > 0");
         collector::init();
 
         // Warmup — discard spans
@@ -225,7 +225,7 @@ impl BenchGroup<'_> {
             .bench
             .name
             .take()
-            .expect("bencher: call name() before each run() on a BenchGroup");
+            .expect("ssb: call name() before each run() on a BenchGroup");
         let report = self.bench.run_inner(&name, f);
         let path = self.baseline_path(&name);
         let baseline = BenchReport::load(&path).ok();
@@ -238,9 +238,9 @@ impl BenchGroup<'_> {
     }
 
     fn baseline_path(&self, name: &str) -> PathBuf {
-        let base = std::env::current_dir().unwrap_or_default();
-        base.join("target")
-            .join("bencher")
+        let base =
+            cargo_target_directory().unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
+        base.join("ssb")
             .join(&self.group_name)
             .join(name)
             .join("baseline.json")
