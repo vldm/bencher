@@ -75,6 +75,27 @@
 //! The root span itself is reported under the benchmark name and represents
 //! total end-to-end time.
 //!
+//! ## Span nesting
+//!
+//! `Span::enter_with_local_parent` records the current thread-local span as
+//! the parent, but does **not** automatically make the new span the thread-local
+//! parent for subsequent calls. To get proper nesting (so child functions report
+//! under the correct parent in the tree), either:
+//!
+//! - Call `set_local_parent()` on the returned span:
+//!   ```rust,no_run
+//!   fn my_phase() {
+//!       let span = fastrace::Span::enter_with_local_parent("my_phase");
+//!       let _guard = span.set_local_parent(); // children nest under my_phase
+//!       inner_work();
+//!   }
+//!   # fn inner_work() {}
+//!   ```
+//! - Or annotate with `#[fastrace::trace]`, which does the same automatically.
+//!
+//! Without `set_local_parent()`, all spans in a call chain appear as siblings
+//! under the benchmark root rather than as a nested tree.
+//!
 //! ## Concurrency
 //!
 //! Bencher uses a global reporter. Do not run multiple `Bench::run` calls

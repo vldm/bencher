@@ -8,9 +8,17 @@ fn parse(data: &[u8]) -> Vec<u32> {
         .collect()
 }
 
-fn process(items: Vec<u32>) -> u64 {
-    let _s = Span::enter_with_local_parent("process");
+fn subprocess(items: &[u32]) -> u64 {
+    let _s = Span::enter_with_local_parent("subprocess");
     items.iter().map(|&x| x as u64 * 31).sum()
+}
+
+fn process(items: Vec<u32>) -> u64 {
+    // Call set_local_parent() so that child spans (subprocess) are recorded
+    // as children of this span, not siblings. Equivalent to #[fastrace::trace].
+    let span = Span::enter_with_local_parent("process");
+    let _guard = span.set_local_parent();
+    subprocess(&items)
 }
 
 fn serialize(result: u64) -> Vec<u8> {

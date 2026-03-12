@@ -1,12 +1,14 @@
 use std::sync::{Arc, Mutex, OnceLock};
 
-use fastrace::collector::{Config, Reporter, SpanRecord};
+use fastrace::collector::{Config, Reporter, SpanId, SpanRecord};
 
 /// Stripped-down span data — the only fields bencher needs.
 #[derive(Debug)]
 pub(crate) struct RawSpan {
     pub name: String,
     pub duration_ns: u64,
+    pub span_id: SpanId,
+    pub parent_id: SpanId,
 }
 
 static SINK: OnceLock<Arc<Mutex<Vec<RawSpan>>>> = OnceLock::new();
@@ -29,6 +31,8 @@ impl Reporter for BenchReporter {
             buf.push(RawSpan {
                 name: s.name.into_owned(),
                 duration_ns: s.duration_ns,
+                span_id: s.span_id,
+                parent_id: s.parent_id,
             });
         }
     }

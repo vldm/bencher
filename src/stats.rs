@@ -13,10 +13,13 @@ pub struct SpanStats {
     pub p95_ns: f64,
     pub p99_ns: f64,
     pub stddev_ns: f64,
+    /// Name of the parent span, if any. Used to reconstruct the call tree.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parent: Option<String>,
 }
 
 impl SpanStats {
-    pub(crate) fn compute(name: String, mut samples: Vec<u64>) -> Self {
+    pub(crate) fn compute(name: String, mut samples: Vec<u64>, parent: Option<String>) -> Self {
         assert!(!samples.is_empty(), "cannot compute stats for zero samples");
         samples.sort_unstable();
 
@@ -48,6 +51,7 @@ impl SpanStats {
             p95_ns,
             p99_ns,
             stddev_ns: variance.sqrt(),
+            parent,
         }
     }
 }
