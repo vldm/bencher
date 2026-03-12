@@ -135,11 +135,11 @@ impl Bench {
 
     /// Path where the baseline JSON is stored/loaded.
     ///
-    /// Resolves to `<cwd>/target/bencher/[<group>/]<name>/baseline.json`.
-    /// Cargo sets `cwd` to the package/workspace root when running benchmarks.
+    /// Resolves to `<CARGO_TARGET_DIR>/bencher/[<group>/]<name>/baseline.json`.
+    /// Cargo sets `CARGO_TARGET_DIR` to the target directory when running benchmarks.
     pub fn baseline_path(&self, name: &str) -> PathBuf {
-        let base = std::env::current_dir().unwrap_or_default();
-        let mut path = base.join("target").join("bencher");
+        let base = cargo_target_directory().unwrap();
+        let mut path = base.join("bencher");
         if let Some(ref group) = self.group {
             path = path.join(group);
         }
@@ -279,4 +279,23 @@ where
     // _guard dropped first (restores thread-local), then root (completes trace)
     drop(_guard);
     drop(root);
+}
+
+fn cargo_target_directory() -> Option<PathBuf> {
+    #[derive(serde::Deserialize)]
+    struct Metadata {
+        target_directory: PathBuf,
+    }
+
+    std::env::var_os("CARGO_TARGET_DIR")
+        .map(PathBuf::from)
+        .or_else(|| {
+            let output =
+                std::process::Command::new(std::env::var_os("CARGO").unwrap_or("cargo".into()))
+                    .args(["metadata", "--format-version", "1"])
+                    .output()
+                    .ok()?;
+            let metadata: Metadata = serde_json::from_slice(&output.stdout).ok()?;
+            Some(metadata.target_directory)
+        })
 }
