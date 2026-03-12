@@ -28,6 +28,7 @@ pub struct Bench {
     name: Option<String>,
     group: Option<String>,
     iterations: usize,
+    min_run_seconds: usize,
     warmup_seconds: usize,
     auto_save: bool,
 }
@@ -43,7 +44,8 @@ impl Bench {
             name: Some(name.into()),
             group: None,
             iterations: 1000,
-            warmup_seconds: 3,
+            min_run_seconds: 3,
+            warmup_seconds: 1,
             auto_save: true,
         }
     }
@@ -57,12 +59,21 @@ impl Bench {
     }
 
     /// Number of timed iterations (default: 1000).
+    /// The measurement will run for at least this many iterations,
+    /// but not less than `min_run_seconds`.
     pub fn iterations(&mut self, n: usize) -> &mut Self {
         self.iterations = n;
         self
     }
 
-    /// Warmup before measurement for min `n` seconds (default: 3).
+    /// Run measurement for at least `n` seconds (default: 3).
+    /// The measurement will run for at least this many seconds, but not less than `iterations`.
+    pub fn run_seconds(&mut self, n: usize) -> &mut Self {
+        self.min_run_seconds = n;
+        self
+    }
+
+    /// Warmup before measurement for min `n` seconds (default: 1).
     /// This is lower bound, and if iteration is still running after the warmup time,
     /// it will be allowed to finish before starting the timed iterations.
     pub fn warmup(&mut self, n: usize) -> &mut Self {
@@ -107,15 +118,18 @@ impl Bench {
             collector::drain();
         }
 
-        // Timed iterations
-        let iters: Vec<_> = (0..self.iterations)
-            .map(|_| {
-                run_iter(&mut f);
-                collector::drain()
-            })
-            .collect();
+        let end_run =
+            std::time::Instant::now() + std::time::Duration::from_secs(self.min_run_seconds as u64);
+        let mut results = Vec::new();
+        for iter in 0.. {
+            run_iter(&mut f);
+            results.push(collector::drain());
 
-        let report = BenchReport::from_iters(name.clone(), iters);
+            if iter > self.iterations && std::time::Instant::now() >= end_run {
+                break;
+            }
+        }
+        let report = BenchReport::from_iters(name.clone(), results);
 
         if self.auto_save {
             let path = self.baseline_path(&name);
