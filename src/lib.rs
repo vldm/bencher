@@ -156,7 +156,37 @@ pub use stats::SpanStats;
 macro_rules! bench_main {
     ($($bench_fn:ident),+ $(,)?) => {
         fn main() {
-            $($bench_fn();)+
+            use $crate::{WrapFn, BenchFn};
+
+            $(
+            (&WrapFn($bench_fn)).run(stringify!($bench_fn));
+            )+
         }
     };
+}
+
+/// Helper type to implement BenchFn for both `Fn() -> Any` and `Fn(&mut Bench)`.
+pub struct WrapFn<T: ?Sized>(pub T);
+pub trait BenchFn {
+    fn run(&self, name: &'static str);
+}
+
+impl<F, Any> BenchFn for &WrapFn<F>
+where
+    F: Fn() -> Any,
+{
+    fn run(&self, name: &'static str) {
+        let mut bench = Bench::new(name);
+        bench.run(|| (self.0)());
+    }
+}
+
+impl<F> BenchFn for WrapFn<F>
+where
+    F: Fn(&mut Bench),
+{
+    fn run(&self, name: &'static str) {
+        let mut bench = Bench::new(name);
+        (self.0)(&mut bench);
+    }
 }

@@ -25,10 +25,10 @@ pub(crate) const BENCH_ROOT: &str = "__bencher_root__";
 /// their span data. Run benchmarks sequentially (or use
 /// `cargo test -- --test-threads=1`).
 pub struct Bench {
-    name: String,
+    name: Option<String>,
     group: Option<String>,
     iterations: usize,
-    warmup: usize,
+    warmup_seconds: usize,
     auto_save: bool,
 }
 
@@ -40,10 +40,10 @@ impl Bench {
     /// current working directory (set by cargo to the package/workspace root).
     pub fn new(name: impl Into<String>) -> Self {
         Bench {
-            name: name.into(),
+            name: Some(name.into()),
             group: None,
-            iterations: 100,
-            warmup: 10,
+            iterations: 1000,
+            warmup_seconds: 3,
             auto_save: true,
         }
     }
@@ -51,20 +51,22 @@ impl Bench {
     /// Assign a group, mirroring criterion's `criterion_group!` path layout.
     ///
     /// Results are stored at `target/bencher/<group>/<name>/baseline.json`.
-    pub fn group(mut self, group: impl Into<String>) -> Self {
+    pub fn group(&mut self, group: impl Into<String>) -> &mut Self {
         self.group = Some(group.into());
         self
     }
 
-    /// Number of timed iterations (default: 100).
-    pub fn iterations(mut self, n: usize) -> Self {
+    /// Number of timed iterations (default: 1000).
+    pub fn iterations(&mut self, n: usize) -> &mut Self {
         self.iterations = n;
         self
     }
 
-    /// Number of un-timed warmup iterations run before measurement (default: 10).
-    pub fn warmup(mut self, n: usize) -> Self {
-        self.warmup = n;
+    /// Warmup before measurement for min `n` seconds (default: 3).
+    /// This is lower bound, and if iteration is still running after the warmup time,
+    /// it will be allowed to finish before starting the timed iterations.
+    pub fn warmup(&mut self, n: usize) -> &mut Self {
+        self.warmup_seconds = n;
         self
     }
 
@@ -73,8 +75,13 @@ impl Bench {
     /// With this set, `run()` only returns the [`BenchReport`] and performs no
     /// I/O or printing. Useful when calling bencher from tests or when you
     /// want to handle persistence yourself.
-    pub fn no_auto_save(mut self) -> Self {
+    pub fn no_auto_save(&mut self) -> &mut Self {
         self.auto_save = false;
+        self
+    }
+    /// Set the benchmark name (default: fn name).
+    pub fn name(&mut self, name: impl Into<String>) -> &mut Self {
+        self.name = Some(name.into());
         self
     }
 
@@ -84,15 +91,18 @@ impl Bench {
     /// - Print a comparison if a previous baseline exists, otherwise print
     ///   the stats directly.
     /// - Save the result as the new baseline for the next run.
-    pub fn run<F, R>(self, mut f: F) -> BenchReport
+    pub fn run<F, R>(&mut self, mut f: F) -> BenchReport
     where
         F: FnMut() -> R,
     {
         assert!(self.iterations > 0, "bencher: iterations must be > 0");
+        let name = self.name.take().expect("bencher: called run() twice on the same Bench, call `name()` to create a new fn with same bench params.");
         collector::init();
 
         // Warmup — discard spans
-        for _ in 0..self.warmup {
+        let warmup_end =
+            std::time::Instant::now() + std::time::Duration::from_secs(self.warmup_seconds as u64);
+        while std::time::Instant::now() < warmup_end {
             run_iter(&mut f);
             collector::drain();
         }
@@ -105,10 +115,10 @@ impl Bench {
             })
             .collect();
 
-        let report = BenchReport::from_iters(self.name.clone(), iters);
+        let report = BenchReport::from_iters(name.clone(), iters);
 
         if self.auto_save {
-            let path = self.baseline_path();
+            let path = self.baseline_path(&name);
             if let Some(parent) = path.parent() {
                 std::fs::create_dir_all(parent).ok();
             }
@@ -127,13 +137,13 @@ impl Bench {
     ///
     /// Resolves to `<cwd>/target/bencher/[<group>/]<name>/baseline.json`.
     /// Cargo sets `cwd` to the package/workspace root when running benchmarks.
-    pub fn baseline_path(&self) -> PathBuf {
+    pub fn baseline_path(&self, name: &str) -> PathBuf {
         let base = std::env::current_dir().unwrap_or_default();
         let mut path = base.join("target").join("bencher");
         if let Some(ref group) = self.group {
             path = path.join(group);
         }
-        path.join(&self.name).join("baseline.json")
+        path.join(name).join("baseline.json")
     }
 }
 

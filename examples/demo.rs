@@ -8,6 +8,21 @@ fn parse(data: &[u8]) -> Vec<u32> {
         .collect()
 }
 
+fn parse_by_bytes(data: &[u8]) -> Vec<u32> {
+    let _s = Span::enter_with_local_parent("parse_by_bytes");
+    let mut result = Vec::new();
+    let mut acc = 0;
+    for (i, &b) in data.iter().enumerate() {
+        acc |= (b as u32) << ((i % 4) * 8);
+        if i % 4 == 3 {
+            result.push(acc);
+            acc = 0;
+        }
+    }
+    // last few bytes can be skipped.
+    result
+}
+
 #[fastrace::trace]
 fn subprocess(items: &[u32]) -> u64 {
     items.iter().map(|&x| x as u64 * 31).sum()
@@ -32,23 +47,18 @@ fn pipeline(data: &[u8]) -> Vec<u8> {
 
 fn bench_pipeline() {
     let data: Vec<u8> = (0..1024u16).flat_map(|x| x.to_le_bytes()).collect();
-    // Saves result to target/bencher/pipeline/baseline.json on first run.
-    // Compares and updates the baseline on every subsequent run.
-    Bench::new("pipeline")
-        .iterations(500)
-        .warmup(50)
-        .run(|| pipeline(&data));
+    pipeline(&data);
 }
 
-fn bench_parse() {
+fn bench_parse(bench: &mut Bench) {
     let data: Vec<u8> = (0..1024u16).flat_map(|x| x.to_le_bytes()).collect();
-    // Group puts this at target/bencher/parsing/parse/baseline.json
-    Bench::new("parse")
-        .group("parsing")
-        .iterations(500)
-        .warmup(50)
-        .run(|| parse(&data));
+    // specify a group for benchmarks.
+    let bench = bench.group("parsing");
+
+    bench.name("parse").run(|| parse(&data));
+    bench.name("parse_by_bytes").run(|| parse_by_bytes(&data));
 }
+
 // Runs bench_pipeline() then bench_parse().
 // The second invocation of each (on a repeated run) will show a comparison.
 bencher::bench_main!(bench_pipeline, bench_parse);
