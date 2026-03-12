@@ -18,6 +18,7 @@ fn compute(n: u64) -> u64 {
 #[test]
 fn report_contains_expected_spans() {
     let report = Bench::new("compute")
+        .no_auto_save()
         .iterations(20)
         .warmup(5)
         .run(|| compute(1_000));
@@ -34,8 +35,7 @@ fn report_contains_expected_spans() {
 
     // Sanity: total >= phase1 + phase2 (overhead exists but shouldn't be negative)
     let total_mean = report.spans["compute"].mean_ns;
-    let phases_mean =
-        report.spans["phase1"].mean_ns + report.spans["phase2"].mean_ns;
+    let phases_mean = report.spans["phase1"].mean_ns + report.spans["phase2"].mean_ns;
     assert!(
         total_mean >= phases_mean,
         "total ({total_mean:.0} ns) < sum of phases ({phases_mean:.0} ns)"
@@ -45,23 +45,15 @@ fn report_contains_expected_spans() {
 #[test]
 fn stats_are_ordered() {
     let report = Bench::new("compute")
+        .no_auto_save()
         .iterations(50)
         .warmup(5)
         .run(|| compute(500));
 
     for (name, s) in &report.spans {
-        assert!(
-            s.min_ns <= s.mean_ns as u64,
-            "{name}: min > mean"
-        );
-        assert!(
-            s.mean_ns <= s.max_ns as f64,
-            "{name}: mean > max"
-        );
-        assert!(
-            s.p95_ns <= s.max_ns as f64,
-            "{name}: p95 > max"
-        );
+        assert!(s.min_ns <= s.mean_ns as u64, "{name}: min > mean");
+        assert!(s.mean_ns <= s.max_ns as f64, "{name}: mean > max");
+        assert!(s.p95_ns <= s.max_ns as f64, "{name}: p95 > max");
     }
 }
 
@@ -71,6 +63,7 @@ fn save_and_load_roundtrip() {
     let path = dir.path().join("report.json");
 
     let original = Bench::new("compute")
+        .no_auto_save()
         .iterations(10)
         .warmup(2)
         .run(|| compute(100));
@@ -92,11 +85,13 @@ fn save_and_load_roundtrip() {
 #[test]
 fn comparison_smoke_test() {
     let baseline = Bench::new("compute")
+        .no_auto_save()
         .iterations(10)
         .warmup(2)
         .run(|| compute(100));
 
     let current = Bench::new("compute")
+        .no_auto_save()
         .iterations(10)
         .warmup(2)
         .run(|| compute(100));

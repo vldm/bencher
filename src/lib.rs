@@ -9,19 +9,30 @@
 //!
 //! ## Quick start
 //!
+//! Add to `Cargo.toml`:
+//! ```toml
+//! [dev-dependencies]
+//! bencher = "*"
+//! fastrace = { version = "0.7", features = ["enable"] }
+//!
+//! [[bench]]
+//! name = "my_bench"
+//! harness = false
+//! ```
+//!
 //! Instrument your code with `fastrace` spans:
 //!
 //! ```rust,no_run
+//! #[fastrace::trace]
 //! fn phase1(data: &[u8]) -> Vec<u8> {
-//!     let _s = fastrace::Span::enter_with_local_parent("phase1");
-//!     // ... your work
 //!     # vec![]
+//!     // ... your work
 //! }
 //!
+//! #[fastrace::trace]
 //! fn phase2(data: Vec<u8>) -> Vec<u8> {
-//!     let _s = fastrace::Span::enter_with_local_parent("phase2");
-//!     // ... your work
 //!     # data
+//!     // ... your work
 //! }
 //!
 //! fn process(input: &[u8]) -> Vec<u8> {
@@ -29,72 +40,80 @@
 //! }
 //! ```
 //!
-//! Then benchmark it:
+//! Write `benches/my_bench.rs`:
 //!
 //! ```rust,no_run
 //! use bencher::Bench;
 //!
-//! # let input = vec![0u8; 1024];
-//! let report = Bench::new("process")
-//!     .iterations(1000)
-//!     .warmup(100)
-//!     .run(|| process(&input));
+//! fn bench_process() {
+//!     let input = vec![0u8; 1024];
+//!     // On the first run: prints stats and saves to
+//!     //   target/bencher/process/baseline.json
+//!     // On subsequent runs: loads that file, prints comparison, updates it.
+//!     Bench::new("process")
+//!         .iterations(1000)
+//!         .warmup(100)
+//!         .run(|| process(&input));
+//! }
 //!
-//! report.print();
-//!
-//! // Save as the new baseline
-//! report.save("baseline.json").unwrap();
+//! bencher::bench_main!(bench_process);
 //! # fn process(_: &[u8]) -> Vec<u8> { vec![] }
 //! ```
 //!
-//! Compare against the saved baseline:
+//! Run with `cargo bench` (or `cargo run --example ...` for examples).
+//! The first run prints stats; every subsequent run compares against the
+//! previous result automatically.
+//!
+//! ## Grouping benchmarks
+//!
+//! Use [`Bench::group`] to organise benchmarks into subdirectories (mirrors
+//! criterion's `criterion_group!` layout):
+//!
+//! ```rust,no_run
+//! use bencher::Bench;
+//!
+//! fn bench_parse() {
+//!     # let data = vec![0u8; 1024];
+//!     // stored at target/bencher/parsing/parse/baseline.json
+//!     Bench::new("parse").group("parsing").run(|| parse(&data));
+//! }
+//! # fn parse(_: &[u8]) {}
+//! # let data = vec![0u8; 1024];
+//! ```
+//!
+//! ## Manual persistence
+//!
+//! Call [`Bench::no_auto_save`] to skip the automatic I/O and handle the
+//! [`BenchReport`] yourself:
 //!
 //! ```rust,no_run
 //! use bencher::{Bench, BenchReport};
 //!
 //! # let input = vec![0u8; 1024];
-//! let baseline = BenchReport::load("baseline.json").unwrap();
-//!
-//! let current = Bench::new("process")
-//!     .iterations(1000)
+//! let report = Bench::new("process")
+//!     .no_auto_save()
 //!     .run(|| process(&input));
 //!
-//! current.compare(&baseline).print();
+//! // Save to a custom path (e.g. a CI artifact directory)
+//! report.save("/tmp/ci-results/process.json").unwrap();
+//!
+//! // Compare with a baseline loaded from anywhere
+//! let baseline = BenchReport::load("previous.json").unwrap();
+//! report.compare(&baseline).print();
 //! # fn process(_: &[u8]) -> Vec<u8> { vec![] }
 //! ```
-//!
-//! ## How it works
-//!
-//! `bencher` registers a global [`fastrace`] reporter on first use. For each
-//! timed iteration it creates a root span (making fastrace active on the
-//! current thread), calls your closure, then flushes and drains all recorded
-//! spans. Spans with the same name within one iteration are *summed* — so if
-//! `phase1` is called five times, the stat represents the total time in
-//! `phase1` per iteration.
-//!
-//! The root span itself is reported under the benchmark name and represents
-//! total end-to-end time.
 //!
 //! ## Span nesting
 //!
 //! `Span::enter_with_local_parent` records the current thread-local span as
-//! the parent, but does **not** automatically make the new span the thread-local
-//! parent for subsequent calls. To get proper nesting (so child functions report
-//! under the correct parent in the tree), either:
+//! the parent, but does **not** automatically make the new span the
+//! thread-local parent for subsequent calls. For proper nesting either:
 //!
-//! - Call `set_local_parent()` on the returned span:
-//!   ```rust,no_run
-//!   fn my_phase() {
-//!       let span = fastrace::Span::enter_with_local_parent("my_phase");
-//!       let _guard = span.set_local_parent(); // children nest under my_phase
-//!       inner_work();
-//!   }
-//!   # fn inner_work() {}
-//!   ```
-//! - Or annotate with `#[fastrace::trace]`, which does the same automatically.
+//! - Use `#[fastrace::trace]` (recommended — handles this automatically).
+//! - Or call `span.set_local_parent()` manually.
 //!
-//! Without `set_local_parent()`, all spans in a call chain appear as siblings
-//! under the benchmark root rather than as a nested tree.
+//! Without one of these, all spans in a call chain appear as siblings under
+//! the benchmark root rather than as a nested tree.
 //!
 //! ## Concurrency
 //!
@@ -110,3 +129,34 @@ mod stats;
 pub use bench::Bench;
 pub use report::{BenchReport, Comparison};
 pub use stats::SpanStats;
+
+/// Generate a `main` function that runs the given benchmark functions.
+///
+/// Each function is called with no arguments and is expected to create its
+/// own [`Bench`] internally. Results are stored automatically under
+/// `target/bencher/` by each [`Bench::run`] call.
+///
+/// # Example
+///
+/// ```rust,no_run
+/// use bencher::Bench;
+///
+/// fn bench_foo() {
+///     // ...
+///     Bench::new("foo").run(|| { /* work */ });
+/// }
+///
+/// fn bench_bar() {
+///     Bench::new("bar").group("my_group").run(|| { /* work */ });
+/// }
+///
+/// bencher::bench_main!(bench_foo, bench_bar);
+/// ```
+#[macro_export]
+macro_rules! bench_main {
+    ($($bench_fn:ident),+ $(,)?) => {
+        fn main() {
+            $($bench_fn();)+
+        }
+    };
+}

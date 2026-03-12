@@ -1,4 +1,4 @@
-use bencher::{Bench, BenchReport};
+use bencher::Bench;
 use fastrace::Span;
 
 fn parse(data: &[u8]) -> Vec<u32> {
@@ -8,8 +8,8 @@ fn parse(data: &[u8]) -> Vec<u32> {
         .collect()
 }
 
+#[fastrace::trace]
 fn subprocess(items: &[u32]) -> u64 {
-    let _s = Span::enter_with_local_parent("subprocess");
     items.iter().map(|&x| x as u64 * 31).sum()
 }
 
@@ -30,27 +30,25 @@ fn pipeline(data: &[u8]) -> Vec<u8> {
     serialize(process(parse(data)))
 }
 
-fn main() {
+fn bench_pipeline() {
     let data: Vec<u8> = (0..1024u16).flat_map(|x| x.to_le_bytes()).collect();
-
-    // Run baseline
-    let baseline = Bench::new("pipeline")
+    // Saves result to target/bencher/pipeline/baseline.json on first run.
+    // Compares and updates the baseline on every subsequent run.
+    Bench::new("pipeline")
         .iterations(500)
         .warmup(50)
         .run(|| pipeline(&data));
-
-    baseline.print();
-    baseline.save("/tmp/bencher-baseline.json").unwrap();
-
-    // Simulate a second run and compare
-    let current = Bench::new("pipeline")
-        .iterations(500)
-        .warmup(50)
-        .run(|| pipeline(&data));
-
-    current.compare(&baseline).print();
-
-    // Also show how to load and compare from disk
-    let loaded = BenchReport::load("/tmp/bencher-baseline.json").unwrap();
-    current.compare(&loaded).print();
 }
+
+fn bench_parse() {
+    let data: Vec<u8> = (0..1024u16).flat_map(|x| x.to_le_bytes()).collect();
+    // Group puts this at target/bencher/parsing/parse/baseline.json
+    Bench::new("parse")
+        .group("parsing")
+        .iterations(500)
+        .warmup(50)
+        .run(|| parse(&data));
+}
+// Runs bench_pipeline() then bench_parse().
+// The second invocation of each (on a repeated run) will show a comparison.
+bencher::bench_main!(bench_pipeline, bench_parse);
