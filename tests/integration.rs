@@ -1,5 +1,5 @@
-use bencher::{Bench, BenchReport};
 use fastrace::Span;
+use ssb::{Bench, BenchReport};
 
 fn phase1(n: u64) -> u64 {
     let _s = Span::enter_with_local_parent("phase1");
@@ -32,7 +32,10 @@ fn report_contains_expected_spans() {
     // The loop also respects min_run_seconds, so count may exceed the
     // requested iteration count — just verify the spans are consistent.
     let total_count = report.spans["compute"].count;
-    assert!(total_count >= 20, "expected at least 20 iterations, got {total_count}");
+    assert!(
+        total_count >= 20,
+        "expected at least 20 iterations, got {total_count}"
+    );
     assert_eq!(report.spans["phase1"].count, total_count);
     assert_eq!(report.spans["phase2"].count, total_count);
 

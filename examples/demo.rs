@@ -1,5 +1,5 @@
-use bencher::Bench;
 use fastrace::Span;
+use ssb::Bench;
 
 fn parse(data: &[u8]) -> Vec<u32> {
     let _s = Span::enter_with_local_parent("parse");
@@ -61,4 +61,4 @@ fn bench_parse(bench: &mut Bench) {
 
 // Runs bench_pipeline() then bench_parse().
 // The second invocation of each (on a repeated run) will show a comparison.
-bencher::bench_main!(bench_pipeline, bench_parse);
+ssb::bench_main!(bench_pipeline, bench_parse);

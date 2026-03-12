@@ -1,9 +1,9 @@
-//! # bencher
+//! # ssb
 //!
 //! An instrumented benchmarking library for Rust, powered by [`fastrace`].
 //!
 //! Unlike traditional benchmark tools that only measure total function time,
-//! `bencher` collects span-level timing from your `fastrace`-instrumented code,
+//! `ssb` collects span-level timing from your `fastrace`-instrumented code,
 //! letting you see how each named phase performs across hundreds of iterations
 //! and compare results between runs.
 //!
@@ -12,7 +12,7 @@
 //! Add to `Cargo.toml`:
 //! ```toml
 //! [dev-dependencies]
-//! bencher = "*"
+//! ssb = "*"
 //! fastrace = { version = "0.7", features = ["enable"] }
 //!
 //! [[bench]]
@@ -43,12 +43,12 @@
 //! Write `benches/my_bench.rs`:
 //!
 //! ```rust,no_run
-//! use bencher::Bench;
+//! use ssb::Bench;
 //!
 //! fn bench_process() {
 //!     let input = vec![0u8; 1024];
 //!     // On the first run: prints stats and saves to
-//!     //   target/bencher/process/baseline.json
+//!     //   target/ssb/process/baseline.json
 //!     // On subsequent runs: loads that file, prints comparison, updates it.
 //!     Bench::new("process")
 //!         .iterations(1000)
@@ -56,7 +56,7 @@
 //!         .run(|| process(&input));
 //! }
 //!
-//! bencher::bench_main!(bench_process);
+//! ssb::bench_main!(bench_process);
 //! # fn process(_: &[u8]) -> Vec<u8> { vec![] }
 //! ```
 //!
@@ -70,11 +70,11 @@
 //! criterion's `criterion_group!` layout):
 //!
 //! ```rust,no_run
-//! use bencher::Bench;
+//! use ssb::Bench;
 //!
 //! fn bench_parse() {
 //!     # let data = vec![0u8; 1024];
-//!     // stored at target/bencher/parsing/parse/baseline.json
+//!     // stored at target/ssb/parsing/parse/baseline.json
 //!     Bench::new("parse").group("parsing").run(|| parse(&data));
 //! }
 //! # fn parse(_: &[u8]) {}
@@ -87,7 +87,7 @@
 //! [`BenchReport`] yourself:
 //!
 //! ```rust,no_run
-//! use bencher::{Bench, BenchReport};
+//! use ssb::{Bench, BenchReport};
 //!
 //! # let input = vec![0u8; 1024];
 //! let report = Bench::new("process")
@@ -117,7 +117,7 @@
 //!
 //! ## Concurrency
 //!
-//! Bencher uses a global reporter. Do not run multiple `Bench::run` calls
+//! ssb uses a global reporter. Do not run multiple `Bench::run` calls
 //! concurrently (e.g. from parallel test threads). Use
 //! `cargo test -- --test-threads=1` when running benchmarks as tests.
 
@@ -134,12 +134,12 @@ pub use stats::SpanStats;
 ///
 /// Each function is called with no arguments and is expected to create its
 /// own [`Bench`] internally. Results are stored automatically under
-/// `target/bencher/` by each [`Bench::run`] call.
+/// `target/ssb/` by each [`Bench::run`] call.
 ///
 /// # Example
 ///
 /// ```rust,no_run
-/// use bencher::Bench;
+/// use ssb::Bench;
 ///
 /// fn bench_foo() {
 ///     // ...
@@ -150,7 +150,7 @@ pub use stats::SpanStats;
 ///     Bench::new("bar").group("my_group").run(|| { /* work */ });
 /// }
 ///
-/// bencher::bench_main!(bench_foo, bench_bar);
+/// ssb::bench_main!(bench_foo, bench_bar);
 /// ```
 #[macro_export]
 macro_rules! bench_main {
